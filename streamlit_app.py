@@ -24,6 +24,7 @@ raw_seed = (
 seed_hex = re.sub(r"\s+", "", raw_seed.strip())
 if seed_hex.lower().startswith("0x"):
     seed_hex = seed_hex[2:]
+
 in_secrets = "ED25519_SEED" in st.secrets
 raw_len = len(str(st.secrets.get("ED25519_SEED", "") or ""))
 st.caption(f"in_secrets={in_secrets} | raw_len={raw_len} | seed_hex_len={len(seed_hex)}")
@@ -48,26 +49,27 @@ if st.button("Emitir cierre de prueba"):
             "source": "omnifinance-pro",
         }
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-       content_hash = hashlib.sha256(canonical).hexdigest()
-    sig_hex = priv.sign(canonical).hex()
+        content_hash = hashlib.sha256(canonical).hexdigest()
+        sig_hex = priv.sign(canonical).hex()
 
-    body = {
-        "contentHash": content_hash,
-        "authorAlias": "omnifinance-pro",
-        "metrics": {
-            "source": "omnifinance-pro",
-            "action": payload["action"],
-            "timestamp": payload["timestamp"],
-            "nonce": payload["nonce"],
-            "keystrokes": 100,
-            "durationMs": 12000,
-            "pasteEvents": 0,
-            "humanScore": 100,
-        },
-        "kid": kid,
-        "signature": sig_hex,
-        "payload": payload,
-    }
+        body = {
+            "contentHash": content_hash,
+            "authorAlias": "omnifinance-pro",
+            "metrics": {
+                "source": "omnifinance-pro",
+                "action": payload["action"],
+                "timestamp": payload["timestamp"],
+                "nonce": payload["nonce"],
+                "keystrokes": 100,
+                "durationMs": 12000,
+                "pasteEvents": 0,
+                "humanScore": 100,
+            },
+            "kid": kid,
+            "signature": sig_hex,
+            "payload": payload,
+        }
+
         r = requests.post(API_URL, json=body, timeout=30)
         st.write("HTTP:", r.status_code)
         if r.headers.get("content-type", "").startswith("application/json"):
