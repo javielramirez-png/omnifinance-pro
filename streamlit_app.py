@@ -7,9 +7,18 @@ API_URL = "https://merklequill-api.onrender.com/api/certify"
 st.title("Omnifinance Pro — Sellado MerkleQuill")
 
 kid = st.secrets.get("ED25519_KID", "")
-seed_hex = st.secrets.get("ED25519_SEED", "").strip()
+import os
+import re
 
-if len(seed_hex) != 64:
+raw_seed = (
+    str(st.secrets.get("ED25519_SEED", "") or "")
+    or os.getenv("ED25519_SEED", "")
+)
+seed_hex = re.sub(r"\s+", "", raw_seed.strip())
+if seed_hex.lower().startswith("0x"):
+    seed_hex = seed_hex[2:]
+
+if not re.fullmatch(r"[0-9a-fA-F]{64}", seed_hex):
     st.error("Configura ED25519_SEED (64 caracteres hex) en Secrets.")
     st.stop()
 
