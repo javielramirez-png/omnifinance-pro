@@ -24,6 +24,9 @@ raw_seed = (
 seed_hex = re.sub(r"\s+", "", raw_seed.strip())
 if seed_hex.lower().startswith("0x"):
     seed_hex = seed_hex[2:]
+in_secrets = "ED25519_SEED" in st.secrets
+raw_len = len(str(st.secrets.get("ED25519_SEED", "") or ""))
+st.caption(f"in_secrets={in_secrets} | raw_len={raw_len} | seed_hex_len={len(seed_hex)}")
 
 if not re.fullmatch(r"[0-9a-fA-F]{64}", seed_hex):
     st.error("Configura ED25519_SEED (64 caracteres hex) en Secrets.")
