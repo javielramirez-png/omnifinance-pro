@@ -48,13 +48,26 @@ if st.button("Emitir cierre de prueba"):
             "source": "omnifinance-pro",
         }
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        sig_hex = priv.sign(canonical).hex()
-        body = {
-            "kid": kid,
-            "payload": payload,
-            "payload_hash": hashlib.sha256(canonical).hexdigest(),
-            "signature": sig_hex,
-        }
+       content_hash = hashlib.sha256(canonical).hexdigest()
+    sig_hex = priv.sign(canonical).hex()
+
+    body = {
+        "contentHash": content_hash,
+        "authorAlias": "omnifinance-pro",
+        "metrics": {
+            "source": "omnifinance-pro",
+            "action": payload["action"],
+            "timestamp": payload["timestamp"],
+            "nonce": payload["nonce"],
+            "keystrokes": 100,
+            "durationMs": 12000,
+            "pasteEvents": 0,
+            "humanScore": 100,
+        },
+        "kid": kid,
+        "signature": sig_hex,
+        "payload": payload,
+    }
         r = requests.post(API_URL, json=body, timeout=30)
         st.write("HTTP:", r.status_code)
         if r.headers.get("content-type", "").startswith("application/json"):
