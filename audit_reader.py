@@ -98,3 +98,29 @@ if __name__ == "__main__":
         "t01DatasetHash": compute_dataset_hash(sample_t01),
         "liveCertificateCheck": verify_external_status("MQ-334C4C884091")
     }, indent=2))
+
+def evaluate_series_scale(entries: list[dict]) -> dict:
+    """Evaluacion de solo lectura (3 niveles MAD/MeanAD) en paridad con forensicSeries.js."""
+    if not entries:
+        return {"scaleMethod": "EMPTY", "median": 0, "mad": 0, "meanAd": 0}
+    amounts = sorted(float(e["amount"]) for e in entries)
+    n = len(amounts)
+    mid = n // 2
+    med = (amounts[mid - 1] + amounts[mid]) / 2.0 if n % 2 == 0 else amounts[mid]
+    abs_devs = sorted(abs(x - med) for x in amounts)
+    mad = (abs_devs[mid - 1] + abs_devs[mid]) / 2.0 if n % 2 == 0 else abs_devs[mid]
+    mean_ad = sum(abs_devs) / n
+
+    if mad > 0:
+        method = "MAD_STANDARD"
+    elif mean_ad > 0:
+        method = "MEAN_AD_FALLBACK"
+    else:
+        method = "CONSTANT_SERIES"
+
+    return {
+        "scaleMethod": method,
+        "median": round(med, 6),
+        "mad": round(mad, 6),
+        "meanAd": round(mean_ad, 6),
+    }
