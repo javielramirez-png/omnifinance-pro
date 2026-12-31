@@ -1,0 +1,40 @@
+﻿name: Omnifinance Pro CI & Hash Parity Gate
+
+on:
+  push:
+    branches: [ main, feat/* ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-python-and-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+      - name: Compile check Python files
+        run: |
+          python -m py_compile streamlit_app.py audit_reader.py
+      - name: Enforce byte-for-byte SHA-256 parity and Ed25519 signature
+        run: |
+          python -c "
+          import audit_reader
+          expected_hash = 'a67570d688baf804cbf0117cce41da2e2b4a3f71ea69d8b68fd4f885df134849'
+          sample = [
+            {'entryId':'T01-01','timestamp':'2026-10-01T10:00:00Z','periodKey':'2026-10','cycleParity':'even','amount':1200.0,'accountCode':'5101','isScheduledEvent':False},
+            {'entryId':'T01-02','timestamp':'2026-10-02T10:00:00Z','periodKey':'2026-10','cycleParity':'even','amount':1250.0,'accountCode':'5101','isScheduledEvent':False},
+            {'entryId':'T01-03','timestamp':'2026-10-03T10:00:00Z','periodKey':'2026-10','cycleParity':'even','amount':1180.0,'accountCode':'5101','isScheduledEvent':False},
+            {'entryId':'T01-04','timestamp':'2026-10-04T10:00:00Z','periodKey':'2026-10','cycleParity':'even','amount':1220.0,'accountCode':'5101','isScheduledEvent':False},
+            {'entryId':'T01-05','timestamp':'2026-10-05T10:00:00Z','periodKey':'2026-10','cycleParity':'even','amount':9800.0,'accountCode':'5101','isScheduledEvent':False},
+          ]
+          actual = audit_reader.compute_dataset_hash(sample)
+          assert actual == expected_hash, f'Hash mismatch: {actual} != {expected_hash}'
+          res = audit_reader.verify_external_status('MQ-334C4C884091')
+          assert res['cryptographicSignatureValid'] is True, 'Ed25519 verification failed'
+          print('CI PARITY & ED25519 PASSED:', actual)
+          "
