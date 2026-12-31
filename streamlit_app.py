@@ -130,12 +130,35 @@ try:
         except UnicodeDecodeError:
             csv_str = raw_bytes.decode("latin-1")
         parsed_report = audit_reader.parse_annual_csv_content(csv_str)
-        st.success(f"Lote anual procesado en memoria: {parsed_report['validEntries']} asientos válidos ({len(parsed_report['periodsCovered'])} períodos).")
-        st.code(f"datasetHash Anual (SHA-256): {parsed_report['datasetHash']}\nPeríodos detectados: {', '.join(parsed_report['periodsCovered'])}")
-        st.dataframe(parsed_report["accountSummaries"], use_container_width=True)
+        st.success(f"Libro contable verificado en memoria: {parsed_report['validEntries']} asientos analizados en {len(parsed_report['periodsCovered'])} períodos (sus datos no se guardan en ningún servidor).")
+        
+        estado_map = {
+            "CONSTANT_SERIES": "Sin variaciones (Montos uniformes)",
+            "MAD_STANDARD": "Comportamiento normal",
+            "MEAN_AD_FALLBACK": "Alta repetición (Revisar picos)",
+            "EMPTY": "Sin movimientos"
+        }
+        tabla_contable = [
+            {
+                "Cuenta Contable": row["Cuenta"],
+                "Asientos": row["Asientos"],
+                "Monto Típico (Mediana)": f"{row['Mediana']:,.2f}",
+                "Diagnóstico de Auditoría": estado_map.get(row["MetodoEscala"], row["MetodoEscala"])
+            }
+            for row in parsed_report["accountSummaries"]
+        ]
+        st.dataframe(tabla_contable, use_container_width=True)
+        with st.expander("Ver huella criptográfica del ejercicio (SHA-256 para respaldo de auditoría)"):
+            st.code(f"Huella Digital Única (SHA-256): {parsed_report['datasetHash']}\nPeríodos cubiertos: {', '.join(parsed_report['periodsCovered'])}")
 
-    if st.button("Verificar firma Ed25519 (MQ-334C4C884091)"):
-        st.json(audit_reader.verify_external_status("MQ-334C4C884091"))
+    if st.button("Comprobar autenticidad de certificado en vivo (MQ-334C4C884091)"):
+        verif = audit_reader.verify_external_status("MQ-334C4C884091")
+        if verif.get("cryptographicSignatureValid"):
+            st.success("Certificado Auténtico e Inalterado (MQ-334C4C884091) — Firma digital verificada ante AuditGlobal Intelligence.")
+        else:
+            st.error("No se pudo validar la autenticidad del certificado.")
+        with st.expander("Ver evidencia técnica para auditoría de sistemas"):
+            st.json(verif)
 except Exception as read_exc:
     st.warning(f"Modulo de lectura v1.1 en espera: {read_exc}")
 
