@@ -101,3 +101,22 @@ if st.button("Emitir cierre de prueba"):
             st.json({"raw": r.text})
     except Exception as exc:
         st.error(f"Error al emitir el cierre: {exc}")
+
+st.divider()
+st.subheader("Auditoria y Verificacion Externa (Solo Lectura - v1.1)")
+try:
+    import audit_reader
+    sample_batch = [
+        {"entryId": "LOTE-01", "timestamp": "2026-12-30T10:00:00Z", "periodKey": "2026-12", "cycleParity": "even", "amount": 5000, "accountCode": "6102", "isScheduledEvent": False},
+        {"entryId": "LOTE-02", "timestamp": "2026-12-30T11:00:00Z", "periodKey": "2026-12", "cycleParity": "even", "amount": 5000, "accountCode": "6102", "isScheduledEvent": False},
+        {"entryId": "LOTE-03", "timestamp": "2026-12-30T12:00:00Z", "periodKey": "2026-12", "cycleParity": "even", "amount": 5000, "accountCode": "6102", "isScheduledEvent": False},
+        {"entryId": "LOTE-04", "timestamp": "2026-12-30T13:00:00Z", "periodKey": "2026-12", "cycleParity": "even", "amount": 19500, "accountCode": "6102", "isScheduledEvent": False},
+    ]
+    ds_hash = audit_reader.compute_dataset_hash(sample_batch)
+    scale_info = audit_reader.evaluate_series_scale(sample_batch)
+    st.code(f"datasetHash (SHA-256): {ds_hash}\nscaleMethod: {scale_info['scaleMethod']} (MAD={scale_info['mad']}, MeanAD={scale_info['meanAd']})")
+
+    if st.button("Verificar firma Ed25519 (MQ-334C4C884091)"):
+        st.json(audit_reader.verify_external_status("MQ-334C4C884091"))
+except Exception as read_exc:
+    st.warning(f"Modulo de lectura v1.1 en espera: {read_exc}")
