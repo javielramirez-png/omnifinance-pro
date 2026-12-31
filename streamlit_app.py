@@ -1,4 +1,4 @@
-import os
+﻿import os
 import re
 import time
 import json
@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 API_URL = "https://merklequill-api.onrender.com/api/certify"
 
-st.title("Omnifinance Pro — Sellado MerkleQuill")
+st.title("Omnifinance Pro â€” Sellado MerkleQuill")
 
 kid = (
     str(st.secrets.get("ED25519_KID", "") or "")
@@ -114,9 +114,10 @@ try:
     ]
     ds_hash = audit_reader.compute_dataset_hash(sample_batch)
     scale_info = audit_reader.evaluate_series_scale(sample_batch)
-    st.code(f"datasetHash (SHA-256): {ds_hash}\nscaleMethod: {scale_info['scaleMethod']} (MAD={scale_info['mad']}, MeanAD={scale_info['meanAd']})")
+    st.code(f"datasetHash (SHA-256): {ds_hash}\nscaleMethod: {scale_info['scaleMethod']} (MAD={scale_info['mad']}, MeanAD={scale_info['meanAd']}, sigma={scale_info['sigma']})")
 
     if st.button("Verificar firma Ed25519 (MQ-334C4C884091)"):
         st.json(audit_reader.verify_external_status("MQ-334C4C884091"))
 except Exception as read_exc:
     st.warning(f"Modulo de lectura v1.1 en espera: {read_exc}")
+
