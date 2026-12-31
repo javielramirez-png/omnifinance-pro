@@ -116,6 +116,24 @@ try:
     scale_info = audit_reader.evaluate_series_scale(sample_batch)
     st.code(f"datasetHash (SHA-256): {ds_hash}\nscaleMethod: {scale_info['scaleMethod']} (MAD={scale_info['mad']}, MeanAD={scale_info['meanAd']}, sigma={scale_info['sigma']})")
 
+    
+    st.markdown("#### Cargar Libro Diario / Balance Anual (CSV — Procesamiento Local Zero-Knowledge)")
+    uploaded_csv = st.file_uploader(
+        "Selecciona el archivo CSV exportado de tu sistema contable (QuickBooks, Xero, Saint, Profit, Excel). No se almacena en servidores.",
+        type=["csv"],
+        key="annual_csv_uploader"
+    )
+    if uploaded_csv is not None:
+        raw_bytes = uploaded_csv.getvalue()
+        try:
+            csv_str = raw_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            csv_str = raw_bytes.decode("latin-1")
+        parsed_report = audit_reader.parse_annual_csv_content(csv_str)
+        st.success(f"Lote anual procesado en memoria: {parsed_report['validEntries']} asientos válidos ({len(parsed_report['periodsCovered'])} períodos).")
+        st.code(f"datasetHash Anual (SHA-256): {parsed_report['datasetHash']}\nPeríodos detectados: {', '.join(parsed_report['periodsCovered'])}")
+        st.dataframe(parsed_report["accountSummaries"], use_container_width=True)
+
     if st.button("Verificar firma Ed25519 (MQ-334C4C884091)"):
         st.json(audit_reader.verify_external_status("MQ-334C4C884091"))
 except Exception as read_exc:
