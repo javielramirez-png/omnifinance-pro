@@ -121,3 +121,93 @@ def verify_external_status(cert_id: str, base_url: str = BASE_URL) -> dict:
         "publicKeyEndpoint": f"{base_url}/.well-known/public-key.pem",
         "cryptographicSignatureValid": is_valid,
     }
+
+
+def _parse_flexible_amount(raw) -> float | None:
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip().replace(" ", "")
+    if not cleaned:
+        return None
+    if "," in cleaned and cleaned.rfind(",") > cleaned.rfind("."):
+        cleaned = cleaned.replace(".", "").replace(",", ".")
+    else:
+        cleaned = cleaned.replace(",", "")
+    try:
+        val = float(cleaned)
+        return val if val == val and abs(val) != float("inf") else None
+    except ValueError:
+        return None
+
+def parse_annual_csv_content(csv_text: str) -> dict:
+    """Procesa un libro diario/balance CSV anual en memoria (Zero-Knowledge, sin guardar en disco)."""
+    import csv
+    import io
+
+    lines = [l for l in csv_text.splitlines() if l.strip()]
+    if len(lines) < 2:
+        raise ValueError("El archivo CSV debe contener encabezados y al menos un asiento.")
+
+    delimiter = ";" if ";" in lines[0] else ","
+    reader = csv.DictReader(io.StringIO("\n".join(lines)), delimiter=delimiter)
+
+    entries = []
+    skipped = 0
+    for idx, row in enumerate(reader, start=1):
+        norm_row = {str(k).strip().lower(): (v.strip() if isinstance(v, str) else "") for k, v in row.items() if k}
+        raw_date = norm_row.get("fecha") or norm_row.get("date") or norm_row.get("timestamp") or f"2026-01-01T00:00:00Z"
+        period_key = raw_date[:7] if len(raw_date) >= 7 else "2026-12"
+        account_code = norm_row.get("cuenta") or norm_row.get("account") or norm_row.get("accountcode") or "GENERAL"
+        entry_id = norm_row.get("asiento") or norm_row.get("comprobante") or norm_row.get("num") or norm_row.get("entryid") or f"ANUAL-{idx:05d}"
+
+        raw_amt = norm_row.get("monto") or norm_row.get("amount")
+        if raw_amt is None and ("debit" in norm_row or "debe" in norm_row):
+            d_val = _parse_flexible_amount(norm_row.get("debit") or norm_row.get("debe") or "0") or 0.0
+            c_val = _parse_flexible_amount(norm_row.get("credit") or norm_row.get("haber") or "0") or 0.0
+            amt = d_val - c_val
+        else:
+            amt = _parse_flexible_amount(raw_amt)
+
+        if amt is None or not account_code:
+            skipped += 1
+            continue
+
+        sched_raw = (norm_row.get("programado") or norm_row.get("isscheduledevent") or "false").lower()
+        entries.append({
+            "entryId": entry_id,
+            "timestamp": raw_date if "T" in raw_date else f"{raw_date[:10]}T12:00:00Z",
+            "periodKey": period_key,
+            "cycleParity": "default",
+            "amount": amt,
+            "accountCode": account_code,
+            "isScheduledEvent": sched_raw in ("true", "1", "si", "sí"),
+        })
+
+    if not entries:
+        raise ValueError("No se encontraron asientos numericos validos en el CSV.")
+
+    dataset_hash = compute_dataset_hash(entries)
+    by_account = {}
+    for e in entries:
+        by_account.setdefault(e["accountCode"], []).append(e)
+
+    account_summaries = []
+    for acc, acc_entries in sorted(by_account.items()):
+        sc = evaluate_series_scale(acc_entries)
+        account_summaries.append({
+            "Cuenta": acc,
+            "Asientos": len(acc_entries),
+            "MetodoEscala": sc["scaleMethod"],
+            "Mediana": sc["median"],
+            "Sigma": sc["sigma"],
+        })
+
+    return {
+        "datasetHash": dataset_hash,
+        "validEntries": len(entries),
+        "skippedRows": skipped,
+        "periodsCovered": sorted({e["periodKey"] for e in entries}),
+        "accountSummaries": account_summaries,
+    }
