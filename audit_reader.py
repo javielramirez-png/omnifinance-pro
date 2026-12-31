@@ -1,6 +1,6 @@
-﻿import json
+import json
 import hashlib
-import requests
+import urllib.request
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
@@ -43,8 +43,8 @@ def compute_dataset_hash(entries: list[dict]) -> str:
 
 def verify_external_status(cert_id: str, base_url: str = BASE_URL) -> dict:
     """Consulta el estado del certificado y valida la firma Ed25519 contra /.well-known/public-key.pem."""
-    pem_bytes = requests.get(f"{base_url}/.well-known/public-key.pem", timeout=15).content
-    status = requests.get(f"{base_url}/api/v1/status/{cert_id}", timeout=15).json()
+    pem_bytes = urllib.request.urlopen(f"{base_url}/.well-known/public-key.pem", timeout=15).read()
+    status = json.loads(urllib.request.urlopen(f"{base_url}/api/v1/status/{cert_id}", timeout=15).read().decode('utf-8'))
 
     if not status.get("verified"):
         return {"verified": False, "certificateId": cert_id, "error": "Certificado no encontrado"}
