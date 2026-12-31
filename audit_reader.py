@@ -1,8 +1,6 @@
 import json
 import hashlib
 import urllib.request
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 BASE_URL = "https://auditglobalintelligence.com"
 
@@ -49,6 +47,8 @@ def verify_external_status(cert_id: str, base_url: str = BASE_URL) -> dict:
     if not status.get("verified"):
         return {"verified": False, "certificateId": cert_id, "error": "Certificado no encontrado"}
 
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
     pub_key = serialization.load_pem_public_key(pem_bytes)
     assert isinstance(pub_key, Ed25519PublicKey)
 
