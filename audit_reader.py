@@ -7,26 +7,33 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 BASE_URL = "https://auditglobalintelligence.com"
 
 
+def _normalize_number(val):
+    if isinstance(val, float) and val.is_integer():
+        return int(val)
+    return val
+
+
 def compute_dataset_hash(entries: list[dict]) -> str:
-    """Calcula el SHA-256 determinista del lote contable sin alterar el cierre."""
+    """Calcula el SHA-256 determinista byte a byte identico a canonicalizeEntries() en JS."""
+    normalized = [
+        {
+            "entryId": str(e["entryId"]).strip(),
+            "timestamp": str(e["timestamp"]).strip() if e.get("timestamp") else None,
+            "periodKey": str(e["periodKey"]).strip(),
+            "cycleParity": str(e["cycleParity"]).strip() if e.get("cycleParity") else "default",
+            "amount": _normalize_number(e["amount"]),
+            "accountCode": str(e["accountCode"]).strip(),
+            "isScheduledEvent": bool(e.get("isScheduledEvent", False)),
+        }
+        for e in entries
+    ]
     canonical = sorted(
-        [
-            {
-                "entryId": str(e["entryId"]).strip(),
-                "timestamp": str(e.get("timestamp") or "").strip() or None,
-                "periodKey": str(e["periodKey"]).strip(),
-                "cycleParity": str(e.get("cycleParity") or "default").strip(),
-                "amount": e["amount"],
-                "accountCode": str(e["accountCode"]).strip(),
-                "isScheduledEvent": bool(e.get("isScheduledEvent", False)),
-            }
-            for e in entries
-        ],
+        normalized,
         key=lambda x: (
             x["accountCode"],
             x["cycleParity"],
             x["periodKey"],
-            str(x["timestamp"]),
+            "null" if x["timestamp"] is None else x["timestamp"],
             x["entryId"],
         ),
     )
@@ -80,4 +87,14 @@ def verify_external_status(cert_id: str, base_url: str = BASE_URL) -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(verify_external_status("MQ-334C4C884091"), indent=2))
+    sample_t01 = [
+        {"entryId": "T01-01", "timestamp": "2026-10-01T10:00:00Z", "periodKey": "2026-10", "cycleParity": "even", "amount": 1200.0, "accountCode": "5101", "isScheduledEvent": False},
+        {"entryId": "T01-02", "timestamp": "2026-10-02T10:00:00Z", "periodKey": "2026-10", "cycleParity": "even", "amount": 1250.0, "accountCode": "5101", "isScheduledEvent": False},
+        {"entryId": "T01-03", "timestamp": "2026-10-03T10:00:00Z", "periodKey": "2026-10", "cycleParity": "even", "amount": 1180.0, "accountCode": "5101", "isScheduledEvent": False},
+        {"entryId": "T01-04", "timestamp": "2026-10-04T10:00:00Z", "periodKey": "2026-10", "cycleParity": "even", "amount": 1220.0, "accountCode": "5101", "isScheduledEvent": False},
+        {"entryId": "T01-05", "timestamp": "2026-10-05T10:00:00Z", "periodKey": "2026-10", "cycleParity": "even", "amount": 9800.0, "accountCode": "5101", "isScheduledEvent": False},
+    ]
+    print(json.dumps({
+        "t01DatasetHash": compute_dataset_hash(sample_t01),
+        "liveCertificateCheck": verify_external_status("MQ-334C4C884091")
+    }, indent=2))
