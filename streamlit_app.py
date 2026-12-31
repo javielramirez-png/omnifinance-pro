@@ -1,4 +1,4 @@
-﻿import os
+import os
 import re
 import time
 import json
@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 API_URL = "https://merklequill-api.onrender.com/api/certify"
 
-st.title("Omnifinance Pro â€” Sellado MerkleQuill")
+st.title("Omnifinance Pro — Sellado MerkleQuill")
 
 kid = (
     str(st.secrets.get("ED25519_KID", "") or "")
