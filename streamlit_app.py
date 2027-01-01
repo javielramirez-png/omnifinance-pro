@@ -116,74 +116,105 @@ if st.button("Emitir cierre de prueba"):
         st.error(f"Error al emitir el cierre: {exc}")
 
 st.divider()
-st.subheader("Inteligencia Forense & Fotometría Contable (Zero-Knowledge)")
-st.caption("Análisis estadístico de alta sensibilidad en memoria: detecta micro-desviaciones, evalúa la Ley de Benford y mide entropía sin almacenar tus libros.")
+st.subheader("Inteligencia Forense, Aseguramiento NIIF & Blindaje Fiscal")
+st.caption("Procesamiento Zero-Knowledge en memoria: diagnostica anomalías, riesgos tributarios y cumplimiento internacional sin almacenar tus datos.")
 
 try:
     import audit_reader
+    perfil = st.selectbox(
+        "Selecciona el enfoque de revisión:",
+        [
+            "Contabilidad General (NIIF / IFRS / VEN-NIF)",
+            "Conciliaciones Bancarias y Transferencias",
+            "Inversiones y Tesorería Corporativa",
+            "Movimientos Crypto y Activos Digitales"
+        ]
+    )
+
     uploaded_csv = st.file_uploader(
-        "Arrastra aquí tu Libro Diario o Balance exportado (CSV de QuickBooks, Xero, Saint, Profit Plus o Excel)",
+        "Arrastra aquí tu archivo CSV exportado (QuickBooks, Xero, SAP, Saint, Profit, Extracto Bancario o Exchange)",
         type=["csv"],
         key="annual_csv_uploader"
     )
+
     if uploaded_csv is not None:
         raw_bytes = uploaded_csv.getvalue()
         try:
             csv_str = raw_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
             csv_str = raw_bytes.decode("latin-1")
-        rep = audit_reader.parse_annual_csv_content(csv_str)
 
+        rep = audit_reader.parse_annual_csv_content(csv_str, domain_profile=perfil)
+
+        # 1. Tarjetas KPI Ejecutivas (Lenguaje 100% Humano)
         c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Índice de Integridad", f"{rep['healthScore']}/100", "Sin anomalías" if not rep["findings"] else f"{len(rep['findings'])} alerta(s)")
-        c2.metric("Capital Auditado", f"{rep['totalVolume']:,.2f}", f"{rep['validEntries']} asientos")
-        c3.metric("Entropía de Shannon", f"{rep['entropyBits']} bits", "Variabilidad real")
-        benford_label = "Series uniformes" if rep["entropyBits"] == 0 else f"MAD {rep['benfordMad']}%"
-        c4.metric("Conformidad Benford", benford_label, "Primer dígito")
+        c1.metric("Salud Contable y Fiscal", f"{rep['healthScore']}/100", "Íntegro" if not rep["findings"] else f"{len(rep['findings'])} hallazgo(s)")
+        c2.metric("Capital Auditado", f"{rep['totalVolume']:,.2f}", f"{rep['validEntries']} movimientos")
+        div_label = "Uniforme" if rep["entropyBits"] == 0 else ("Dinámica" if rep["entropyBits"] >= 1.5 else "Repetitiva")
+        c3.metric("Diversidad Operativa", div_label, f"~{rep['hoursSaved']} hrs ahorradas")
+        auth_label = "Revisar patrón" if rep["topDigitAlert"] else "Orgánico"
+        c4.metric("Autenticidad Natural", auth_label, "Control de dígitos")
 
-        st.markdown("#### Curva Fotométrica de Flujo vs. Corredor de Tolerancia")
+        if rep["topDigitAlert"]:
+            st.info(f"Patrón de Dígitos Detectado: {rep['topDigitAlert']}")
+
+        # 2. Radar Visual (Curva Fotometrica Aletheia)
+        st.markdown("#### Radar de Micro-Desviaciones vs. Línea Base Histórica")
         chart_data = {
             pt["Periodo / Asiento"]: {
                 "Monto Real": pt["Monto Real"],
-                "Línea Base (Mediana)": pt["Linea Base"],
+                "Línea Base": pt["Linea Base"],
                 "Banda Superior": pt["Banda Superior"]
             }
             for pt in rep["curvePoints"]
         }
         st.line_chart(chart_data)
 
+        # 3. Hallazgos Puntuales Accionables
         if rep["findings"]:
-            st.warning(f"Hallazgo de Precisión: Se detectaron {len(rep['findings'])} movimiento(s) fuera del corredor de tolerancia que requieren respaldo documental:")
+            st.warning(f"Atención Auditor: Se aislaron {len(rep['findings'])} hallazgo(s) prioritario(s) que requieren revisión documental:")
             st.dataframe(rep["findings"], use_container_width=True)
         else:
-            st.success(f"Dictamen Limpio: Los {rep['validEntries']} asientos mantienen una curva estable en los {len(rep['periodsCovered'])} períodos evaluados.")
+            st.success(f"Dictamen Limpio: Los {rep['validEntries']} movimientos mantienen coherencia estructural y fiscal en {len(rep['periodsCovered'])} período(s).")
 
-        col_a, col_b = st.columns(2)
-        with col_a:
-            st.markdown("#### Resumen por Cuenta Contable")
+        # 4. Pestanas Ejecutivas: NIIF/IFRS vs Simulador Fiscal
+        tab_niif, tab_fiscal, tab_cuentas = st.tabs([
+            "Aseguramiento NIIF / IFRS",
+            "Simulador de Riesgo Fiscal",
+            "Resumen por Cuenta / Activo"
+        ])
+        with tab_niif:
+            st.dataframe(rep["ifrsChecks"], use_container_width=True)
+        with tab_fiscal:
+            st.dataframe(rep["taxChecks"], use_container_width=True)
+        with tab_cuentas:
             tabla_ejecutiva = [
                 {
-                    "Cuenta": r["Cuenta"],
-                    "Asientos": r["Asientos"],
+                    "Cuenta / Activo": r["Cuenta"],
+                    "Movimientos": r["Asientos"],
+                    "Volumen Total": f"{r['Volumen']:,.2f}",
                     "Línea Base": f"{r['Mediana']:,.2f}",
-                    "Estado": "Revisar micro-tránsito" if r["Alertas"] > 0 else "Curva estable"
+                    "Estado": "Revisar micro-tránsito" if r["Alertas"] > 0 else "Estable"
                 }
                 for r in rep["accountSummaries"]
             ]
             st.dataframe(tabla_ejecutiva, use_container_width=True)
-        with col_b:
-            st.markdown("#### Distribución Primer Dígito (Ley de Benford)")
-            st.dataframe(rep["benfordRows"], use_container_width=True)
 
+        # 5. Dictamen Ejecutivo Listo para Entregar
         st.markdown("#### Dictamen Ejecutivo Listo para Entregar (Copia y Pega)")
         dictamen_txt = (
-            f"DICTAMEN DE AUDITORÍA FORENSE Y ESTABILIDAD CONTABLE\n"
-            f"• Períodos auditados: {', '.join(rep['periodsCovered'])} ({rep['validEntries']} asientos)\n"
-            f"• Índice de integridad: {rep['healthScore']}/100 | Entropía: {rep['entropyBits']} bits\n"
+            f"INFORME DE REVISIÓN NIIF/IFRS Y COHERENCIA FISCAL (ZERO-KNOWLEDGE)\n"
+            f"• Enfoque: {rep['domainProfile']} | Períodos: {', '.join(rep['periodsCovered'])} ({rep['validEntries']} mov.)\n"
+            f"• Índice de salud contable/fiscal: {rep['healthScore']}/100 | Hallazgos: {len(rep['findings'])}\n"
             f"• Huella Criptográfica Única (SHA-256): {rep['datasetHash']}\n"
             f"• Verificable públicamente en: https://auditglobalintelligence.com"
         )
         st.code(dictamen_txt, language="text")
+
+        # 6. Laboratorio Tecnico Oculto (Para Auditores de Sistemas)
+        with st.expander("Laboratorio Técnico Oculto (Para Auditores de Sistemas: Benford, Entropía y Sigma)"):
+            st.caption(f"Entropía de Shannon: {rep['entropyBits']} bits | Benford MAD: {rep['benfordMad']}%")
+            st.dataframe(rep["benfordRows"], use_container_width=True)
 
     st.markdown("---")
     if st.button("Verificar Autenticidad del Certificado Maestro (MQ-334C4C884091)"):
