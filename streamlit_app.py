@@ -155,15 +155,16 @@ try:
 
         # 2. Radar Visual (Curva Fotometrica Aletheia)
         st.markdown("#### Radar de Micro-Desviaciones vs. Línea Base Histórica")
-        chart_data = {
-            pt["Periodo / Asiento"]: {
+        chart_rows = [
+            {
+                "Movimiento": pt["Periodo / Asiento"],
                 "Monto Real": pt["Monto Real"],
                 "Línea Base": pt["Linea Base"],
                 "Banda Superior": pt["Banda Superior"]
             }
             for pt in rep["curvePoints"]
-        }
-        st.line_chart(chart_data)
+        ]
+        st.line_chart(chart_rows, x="Movimiento", y=["Monto Real", "Línea Base", "Banda Superior"])
         st.info(
             "**Cómo interpretar este radar en 10 segundos:** "
             "**Monto Real** muestra cada movimiento registrado; **Línea Base** representa el comportamiento habitual de tu cuenta; "
