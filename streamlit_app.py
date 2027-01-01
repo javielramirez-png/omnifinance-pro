@@ -132,8 +132,8 @@ try:
     )
 
     uploaded_csv = st.file_uploader(
-        "Arrastra aquí tu archivo Excel (.xlsx) o CSV exportado (QuickBooks, Xero, SAP, Saint, Profit, Banco o Exchange)",
-        type=["csv", "xlsx"],
+        "Arrastra aquí tu archivo Excel (.xlsx / .xls), CSV o PDF tabular (QuickBooks, Xero, SAP, Saint, Profit, Banco o Exchange)",
+        type=["csv", "xlsx", "xls", "pdf"],
         key="annual_csv_uploader"
     )
 
@@ -170,12 +170,13 @@ try:
             "**Banda Superior** marca el límite de normalidad. Si un pico del Monto Real supera la Banda Superior, el sistema lo señala abajo para revisión documental."
         )
 
-        # 3. Hallazgos Puntuales Accionables
+        # 3. Hallazgos Puntuales Accionables (Siempre visibles)
+        st.markdown("#### Asientos y Movimientos Dudosos Aislados para Revisión")
         if rep["findings"]:
-            st.warning(f"Atención Auditor: Se aislaron {len(rep['findings'])} hallazgo(s) prioritario(s) que requieren revisión documental:")
+            st.error(f"Alerta de Auditoría: Se detectaron {len(rep['findings'])} punto(s) crítico(s) que requieren verificación documental inmediata:")
             st.dataframe(rep["findings"], use_container_width=True)
         else:
-            st.success(f"Dictamen Limpio: Los {rep['validEntries']} movimientos mantienen coherencia estructural y fiscal en {len(rep['periodsCovered'])} período(s).")
+            st.success(f"Sin Asientos Dudosos: Los {rep['validEntries']} movimientos mantienen coherencia estructural y fiscal en {len(rep['periodsCovered'])} período(s).")
 
         # 4. Pestanas Ejecutivas: NIIF/IFRS vs Simulador Fiscal
         tab_niif, tab_fiscal, tab_cuentas = st.tabs([
@@ -200,12 +201,16 @@ try:
             ]
             st.dataframe(tabla_ejecutiva, use_container_width=True)
 
-        # 5. Dictamen Ejecutivo Listo para Entregar
-        st.markdown("#### Dictamen Ejecutivo Listo para Entregar (Copia y Pega)")
+        # 5. Informe Narrativo Completo Adaptado al Caso
+        st.markdown("#### Informe Ejecutivo Personalizado del Caso (Listo para Copiar y Entregar)")
+        narrativa = rep.get("executiveNarrative", "")
+        st.info(narrativa)
         dictamen_txt = (
-            f"INFORME DE REVISIÓN NIIF/IFRS Y COHERENCIA FISCAL (ZERO-KNOWLEDGE)\n"
+            f"INFORME DE AUDITORÍA FORENSE, NIIF/IFRS Y COHERENCIA FISCAL (ZERO-KNOWLEDGE)\n\n"
+            f"{narrativa}\n\n"
+            f"RESUMEN DE CONTROL:\n"
             f"• Enfoque: {rep['domainProfile']} | Períodos: {', '.join(rep['periodsCovered'])} ({rep['validEntries']} mov.)\n"
-            f"• Índice de salud contable/fiscal: {rep['healthScore']}/100 | Hallazgos: {len(rep['findings'])}\n"
+            f"• Índice de salud contable/fiscal: {rep['healthScore']}/100 | Hallazgos puntuales: {len(rep['findings'])}\n"
             f"• Huella Criptográfica Única (SHA-256): {rep['datasetHash']}\n"
             f"• Verificable públicamente en: https://auditglobalintelligence.com"
         )

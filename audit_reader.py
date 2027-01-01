@@ -323,9 +323,44 @@ def parse_annual_csv_content(csv_text: str, domain_profile: str = "NIIF / Contab
     }
 
 
+def build_contextual_narrative(rep: dict) -> str:
+    perfil = rep.get("domainProfile", "Contabilidad General")
+    n_mov = rep.get("validEntries", 0)
+    vol = rep.get("totalVolume", 0.0)
+    periodos = ", ".join(rep.get("periodsCovered", []))
+    findings = rep.get("findings", [])
+    score = rep.get("healthScore", 100)
+    top_digit = rep.get("topDigitAlert")
+
+    intro = (
+        f"Tras auditar bajo arquitectura Zero-Knowledge un total de {n_mov} movimientos por un volumen acumulado de {vol:,.2f} "
+        f"correspondientes a los periodos [{periodos}] bajo el enfoque de {perfil}, el sistema asigna un Indice de Salud de {score}/100. "
+    )
+    if not findings and not top_digit:
+        cuerpo = (
+            "La serie financiera exhibe una estabilidad estructural sobresaliente: no se detectaron micro-transitos atipicos fuera de la banda fotometrica, "
+            "ni indicios de fraccionamiento bajo umbrales de control fiscal, ni sesgos de fabricacion manual en los digitos iniciales."
+        )
+    else:
+        puntuales = [f for f in findings if f.get("Referencia") != "PATRON-GRUPO"]
+        grupos = [f for f in findings if f.get("Referencia") == "PATRON-GRUPO"]
+        detalles = []
+        if puntuales:
+            lista_ids = "; ".join([f"{x['Referencia']} (cuenta {x['Cuenta / Activo']}, monto {x['Monto']}, desviacion {x['Desviacion']})" for x in puntuales[:5]])
+            detalles.append(f"se aislaron {len(puntuales)} asiento(s) individual(es) con desviacion significativa respecto a su linea base: {lista_ids}")
+        if grupos:
+            detalles.append(f"se identificaron {len(grupos)} patron(es) de posible fraccionamiento bajo umbral ({grupos[0]['Accion Recomendada']})")
+        if top_digit:
+            detalles.append(f"el analisis de primeros digitos advierte una anomalia de patron natural ({top_digit})")
+        cuerpo = (
+            "El motor forense detecto hallazgos relevantes que requieren atencion prioritaria antes de emitir cierre definitivo: "
+            + "; ".join(detalles) + ". Se recomienda exigir soporte documental fehaciente para cada referencia senalada."
+        )
+    return intro + cuerpo + f" Huella SHA-256 inmutable del lote: {rep.get('datasetHash')}."
+
+
 def parse_annual_file_bytes(file_bytes: bytes, filename: str, domain_profile: str = "NIIF / Contabilidad") -> dict:
-    """Soporta archivos .csv y .xlsx (Excel / QuickBooks / Xero / SAP / Saint) en memoria Zero-Knowledge."""
-    import io, csv
+    import io, csv, re
     fname = (filename or "").lower()
     if fname.endswith(".xlsx"):
         import openpyxl
@@ -338,9 +373,46 @@ def parse_annual_file_bytes(file_bytes: bytes, filename: str, domain_profile: st
                 writer.writerow(["" if cell is None else str(cell).strip() for cell in row])
         wb.close()
         text_content = out.getvalue()
+    elif fname.endswith(".xls"):
+        import xlrd
+        book = xlrd.open_workbook(file_contents=file_bytes)
+        sheet = book.sheet_by_index(0)
+        out = io.StringIO()
+        writer = csv.writer(out, delimiter=";")
+        for r_idx in range(sheet.nrows):
+            row_vals = [sheet.cell_value(r_idx, c_idx) for c_idx in range(sheet.ncols)]
+            if any(v is not None and str(v).strip() != "" for v in row_vals):
+                writer.writerow(["" if v is None else str(v).strip() for v in row_vals])
+        text_content = out.getvalue()
+    elif fname.endswith(".pdf"):
+        from pypdf import PdfReader
+        pdf = PdfReader(io.BytesIO(file_bytes))
+        raw_lines = []
+        for page in pdf.pages:
+            txt = page.extract_text() or ""
+            raw_lines.extend(txt.splitlines())
+        rows_out = ["fecha;cuenta;comprobante;monto"]
+        idx = 1
+        for line in raw_lines:
+            m_date = re.search(r"(\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})", line)
+            m_amts = re.findall(r"-?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})", line)
+            if m_date and m_amts:
+                d_str = m_date.group(1)
+                if "/" in d_str:
+                    p = d_str.split("/")
+                    d_str = f"{p[2]}-{p[1]}-{p[0]}"
+                rows_out.append(f"{d_str};PDF-CTA;PDF-{idx:04d};{m_amts[-1]}")
+                idx += 1
+        if len(rows_out) < 2:
+            raise ValueError("El PDF no contiene filas tabulares legibles (puede ser una imagen escaneada). Exporta a Excel (.xlsx/.xls) o CSV.")
+        text_content = "\n".join(rows_out)
     else:
         try:
             text_content = file_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
             text_content = file_bytes.decode("latin-1")
-    return parse_annual_csv_content(text_content, domain_profile=domain_profile)
+
+    rep = parse_annual_csv_content(text_content, domain_profile=domain_profile)
+    rep["executiveNarrative"] = build_contextual_narrative(rep)
+    rep["isPdfSource"] = fname.endswith(".pdf")
+    return rep
