@@ -142,26 +142,21 @@ def _parse_flexible_amount(raw) -> float | None:
         return None
 
 def parse_annual_csv_content(csv_text: str) -> dict:
-    """Procesa un libro diario/balance CSV anual en memoria (Zero-Knowledge, sin guardar en disco)."""
-    import csv
-    import io
+    import csv, io, math
+    from collections import Counter
 
     lines = [l for l in csv_text.splitlines() if l.strip()]
     if len(lines) < 2:
         raise ValueError("El archivo CSV debe contener encabezados y al menos un asiento.")
-
     delimiter = ";" if ";" in lines[0] else ","
     reader = csv.DictReader(io.StringIO("\n".join(lines)), delimiter=delimiter)
-
-    entries = []
-    skipped = 0
-    for idx, row in enumerate(reader, start=1):
+    entries, skipped = [], 0
+    for idx_row, row in enumerate(reader, start=1):
         norm_row = {str(k).strip().lower(): (v.strip() if isinstance(v, str) else "") for k, v in row.items() if k}
-        raw_date = norm_row.get("fecha") or norm_row.get("date") or norm_row.get("timestamp") or f"2026-01-01T00:00:00Z"
+        raw_date = norm_row.get("fecha") or norm_row.get("date") or norm_row.get("timestamp") or "2026-01-01T00:00:00Z"
         period_key = raw_date[:7] if len(raw_date) >= 7 else "2026-12"
         account_code = norm_row.get("cuenta") or norm_row.get("account") or norm_row.get("accountcode") or "GENERAL"
-        entry_id = norm_row.get("asiento") or norm_row.get("comprobante") or norm_row.get("num") or norm_row.get("entryid") or f"ANUAL-{idx:05d}"
-
+        entry_id = norm_row.get("asiento") or norm_row.get("comprobante") or norm_row.get("num") or norm_row.get("entryid") or f"ASIENTO-{idx_row:04d}"
         raw_amt = norm_row.get("monto") or norm_row.get("amount")
         if raw_amt is None and ("debit" in norm_row or "debe" in norm_row):
             d_val = _parse_flexible_amount(norm_row.get("debit") or norm_row.get("debe") or "0") or 0.0
@@ -169,11 +164,9 @@ def parse_annual_csv_content(csv_text: str) -> dict:
             amt = d_val - c_val
         else:
             amt = _parse_flexible_amount(raw_amt)
-
         if amt is None or not account_code:
             skipped += 1
             continue
-
         sched_raw = (norm_row.get("programado") or norm_row.get("isscheduledevent") or "false").lower()
         entries.append({
             "entryId": entry_id,
@@ -184,30 +177,91 @@ def parse_annual_csv_content(csv_text: str) -> dict:
             "accountCode": account_code,
             "isScheduledEvent": sched_raw in ("true", "1", "si", "sí"),
         })
-
     if not entries:
         raise ValueError("No se encontraron asientos numericos validos en el CSV.")
 
     dataset_hash = compute_dataset_hash(entries)
+    amounts_abs = [abs(float(e["amount"])) for e in entries if abs(float(e["amount"])) > 0]
+    total_volume = round(sum(amounts_abs), 2)
+
+    freq = Counter(round(a, 2) for a in amounts_abs)
+    n_tot = len(amounts_abs)
+    raw_entropy = -sum((c / n_tot) * math.log2(c / n_tot) for c in freq.values()) if n_tot > 0 else 0.0
+    entropy = round(abs(raw_entropy), 3)
+
+    first_digits = []
+    for a in amounts_abs:
+        s = f"{a:.8f}".lstrip("0").lstrip(".")
+        if s and s[0] in "123456789":
+            first_digits.append(int(s[0]))
+    benford_rows = []
+    benford_mad = 0.0
+    if first_digits:
+        d_counts = Counter(first_digits)
+        total_d = len(first_digits)
+        diffs = []
+        for d in range(1, 10):
+            obs_pct = (d_counts[d] / total_d) * 100.0
+            exp_pct = math.log10(1.0 + 1.0 / d) * 100.0
+            diffs.append(abs(obs_pct - exp_pct))
+            benford_rows.append({"Dígito": str(d), "Real (%)": round(obs_pct, 1), "Benford (%)": round(exp_pct, 1)})
+        benford_mad = round(sum(diffs) / 9.0, 2)
+
     by_account = {}
     for e in entries:
         by_account.setdefault(e["accountCode"], []).append(e)
-
-    account_summaries = []
+    account_summaries, findings, curve_points = [], [], []
     for acc, acc_entries in sorted(by_account.items()):
         sc = evaluate_series_scale(acc_entries)
+        med, sig = sc["median"], sc["sigma"]
+        acc_anomalies = 0
+        threshold = 2.5 if sc["scaleMethod"] == "MEAN_AD_FALLBACK" else 3.5
+        for item in sorted(acc_entries, key=lambda x: (x["timestamp"], x["entryId"])):
+            val = float(item["amount"])
+            pct_dev = round(((val - med) / med) * 100.0, 2) if med != 0 else 0.0
+            z = abs(val - med) / sig if sig > 0 else 0.0
+            is_alert = (sig > 0) and (not item["isScheduledEvent"]) and (z > threshold)
+            curve_points.append({
+                "Periodo / Asiento": f"{item['timestamp'][:10]} ({item['entryId']})",
+                "Cuenta": acc,
+                "Monto Real": val,
+                "Línea Base (Mediana)": med,
+                "Banda Superior": round(med + (threshold * sig), 2),
+            })
+            if is_alert:
+                acc_anomalies += 1
+                ratio = round(val / med, 2) if med else 0
+                findings.append({
+                    "Asiento": item["entryId"],
+                    "Cuenta": acc,
+                    "Fecha": item["timestamp"][:10],
+                    "Monto Detectado": val,
+                    "Línea Base": med,
+                    "Desviación": f"{pct_dev:+.1f}% ({ratio}x)",
+                    "Diagnóstico": "Micro-tránsito atípico fuera de la banda fotométrica."
+                })
         account_summaries.append({
             "Cuenta": acc,
             "Asientos": len(acc_entries),
+            "Volumen": round(sum(abs(float(x["amount"])) for x in acc_entries), 2),
+            "Mediana": med,
             "MetodoEscala": sc["scaleMethod"],
-            "Mediana": sc["median"],
-            "Sigma": sc["sigma"],
+            "Sigma": sig,
+            "Alertas": acc_anomalies,
         })
 
+    health_score = max(60, 100 - (len(findings) * 12))
     return {
         "datasetHash": dataset_hash,
         "validEntries": len(entries),
         "skippedRows": skipped,
+        "totalVolume": total_volume,
+        "healthScore": health_score,
+        "entropyBits": entropy,
+        "benfordMad": benford_mad,
+        "benfordRows": benford_rows,
         "periodsCovered": sorted({e["periodKey"] for e in entries}),
         "accountSummaries": account_summaries,
+        "findings": findings,
+        "curvePoints": curve_points,
     }

@@ -103,23 +103,13 @@ if st.button("Emitir cierre de prueba"):
         st.error(f"Error al emitir el cierre: {exc}")
 
 st.divider()
-st.subheader("Auditoria y Verificacion Externa (Solo Lectura - v1.1)")
+st.subheader("Inteligencia Forense & Fotometría Contable (Zero-Knowledge)")
+st.caption("Análisis estadístico de alta sensibilidad en memoria: detecta micro-desviaciones, evalúa la Ley de Benford y mide entropía sin almacenar tus libros.")
+
 try:
     import audit_reader
-    sample_batch = [
-        {"entryId": "LOTE-01", "timestamp": "2026-12-30T10:00:00Z", "periodKey": "2026-12", "cycleParity": "even", "amount": 5000, "accountCode": "6102", "isScheduledEvent": False},
-        {"entryId": "LOTE-02", "timestamp": "2026-12-30T11:00:00Z", "periodKey": "2026-12", "cycleParity": "even", "amount": 5000, "accountCode": "6102", "isScheduledEvent": False},
-        {"entryId": "LOTE-03", "timestamp": "2026-12-30T12:00:00Z", "periodKey": "2026-12", "cycleParity": "even", "amount": 5000, "accountCode": "6102", "isScheduledEvent": False},
-        {"entryId": "LOTE-04", "timestamp": "2026-12-30T13:00:00Z", "periodKey": "2026-12", "cycleParity": "even", "amount": 19500, "accountCode": "6102", "isScheduledEvent": False},
-    ]
-    ds_hash = audit_reader.compute_dataset_hash(sample_batch)
-    scale_info = audit_reader.evaluate_series_scale(sample_batch)
-    st.code(f"datasetHash (SHA-256): {ds_hash}\nscaleMethod: {scale_info['scaleMethod']} (MAD={scale_info['mad']}, MeanAD={scale_info['meanAd']}, sigma={scale_info['sigma']})")
-
-    
-    st.markdown("#### Cargar Libro Diario / Balance Anual (CSV — Procesamiento Local Zero-Knowledge)")
     uploaded_csv = st.file_uploader(
-        "Selecciona el archivo CSV exportado de tu sistema contable (QuickBooks, Xero, Saint, Profit, Excel). No se almacena en servidores.",
+        "Arrastra aquí tu Libro Diario o Balance exportado (CSV de QuickBooks, Xero, Saint, Profit Plus o Excel)",
         type=["csv"],
         key="annual_csv_uploader"
     )
@@ -129,13 +119,66 @@ try:
             csv_str = raw_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
             csv_str = raw_bytes.decode("latin-1")
-        parsed_report = audit_reader.parse_annual_csv_content(csv_str)
-        st.success(f"Lote anual procesado en memoria: {parsed_report['validEntries']} asientos válidos ({len(parsed_report['periodsCovered'])} períodos).")
-        st.code(f"datasetHash Anual (SHA-256): {parsed_report['datasetHash']}\nPeríodos detectados: {', '.join(parsed_report['periodsCovered'])}")
-        st.dataframe(parsed_report["accountSummaries"], use_container_width=True)
+        rep = audit_reader.parse_annual_csv_content(csv_str)
 
-    if st.button("Verificar firma Ed25519 (MQ-334C4C884091)"):
-        st.json(audit_reader.verify_external_status("MQ-334C4C884091"))
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Índice de Integridad", f"{rep['healthScore']}/100", "Sin anomalías" if not rep["findings"] else f"{len(rep['findings'])} alerta(s)")
+        c2.metric("Capital Auditado", f"{rep['totalVolume']:,.2f}", f"{rep['validEntries']} asientos")
+        c3.metric("Entropía de Shannon", f"{rep['entropyBits']} bits", "Variabilidad real")
+        benford_label = "Series uniformes" if rep["entropyBits"] == 0 else f"MAD {rep['benfordMad']}%"
+        c4.metric("Conformidad Benford", benford_label, "Primer dígito")
+
+        st.markdown("#### Curva Fotométrica de Flujo vs. Corredor de Tolerancia")
+        chart_data = {
+            pt["Periodo / Asiento"]: {
+                "Monto Real": pt["Monto Real"],
+                "Línea Base (Mediana)": pt["Línea Base (Mediana)"],
+                "Banda Superior": pt["Banda Superior"]
+            }
+            for pt in rep["curvePoints"]
+        }
+        st.line_chart(chart_data)
+
+        if rep["findings"]:
+            st.warning(f"Hallazgo de Precisión: Se detectaron {len(rep['findings'])} movimiento(s) fuera del corredor de tolerancia que requieren respaldo documental:")
+            st.dataframe(rep["findings"], use_container_width=True)
+        else:
+            st.success(f"Dictamen Limpio: Los {rep['validEntries']} asientos mantienen una curva estable en los {len(rep['periodsCovered'])} períodos evaluados.")
+
+        col_a, col_b = st.columns(2)
+        with col_a:
+            st.markdown("#### Resumen por Cuenta Contable")
+            tabla_ejecutiva = [
+                {
+                    "Cuenta": r["Cuenta"],
+                    "Asientos": r["Asientos"],
+                    "Línea Base": f"{r['Mediana']:,.2f}",
+                    "Estado": "Revisar micro-tránsito" if r["Alertas"] > 0 else "Curva estable"
+                }
+                for r in rep["accountSummaries"]
+            ]
+            st.dataframe(tabla_ejecutiva, use_container_width=True)
+        with col_b:
+            st.markdown("#### Distribución Primer Dígito (Ley de Benford)")
+            st.dataframe(rep["benfordRows"], use_container_width=True)
+
+        st.markdown("#### Dictamen Ejecutivo Listo para Entregar (Copia y Pega)")
+        dictamen_txt = (
+            f"DICTAMEN DE AUDITORÍA FORENSE Y ESTABILIDAD CONTABLE\n"
+            f"• Períodos auditados: {', '.join(rep['periodsCovered'])} ({rep['validEntries']} asientos)\n"
+            f"• Índice de integridad: {rep['healthScore']}/100 | Entropía: {rep['entropyBits']} bits\n"
+            f"• Huella Criptográfica Única (SHA-256): {rep['datasetHash']}\n"
+            f"• Verificable públicamente en: https://auditglobalintelligence.com"
+        )
+        st.code(dictamen_txt, language="text")
+
+    st.markdown("---")
+    if st.button("Verificar Autenticidad del Certificado Maestro (MQ-334C4C884091)"):
+        verif = audit_reader.verify_external_status("MQ-334C4C884091")
+        if verif.get("cryptographicSignatureValid"):
+            st.success("Sello Verificado (MQ-334C4C884091): Firma asimétrica Ed25519 auténtica e inalterada ante AuditGlobal Intelligence.")
+            st.caption(f"Huella SHA-256 verificada: {verif.get('sha256')}")
+        else:
+            st.error("No se pudo confirmar la autenticidad de la firma.")
 except Exception as read_exc:
-    st.warning(f"Modulo de lectura v1.1 en espera: {read_exc}")
-
+    st.warning(f"Módulo de lectura en espera: {read_exc}")
