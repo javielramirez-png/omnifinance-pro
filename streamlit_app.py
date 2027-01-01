@@ -220,6 +220,10 @@ try:
         with st.expander("Laboratorio Técnico Oculto (Para Auditores de Sistemas: Benford, Entropía y Sigma)"):
             st.caption(f"Entropía de Shannon: {rep['entropyBits']} bits | Benford MAD: {rep['benfordMad']}%")
             st.dataframe(rep["benfordRows"], use_container_width=True)
+            st.info(
+                "**Cómo interpretar la Ley de Benford en 10 segundos:** En registros financieros naturales y orgánicos, alrededor del **30%** de las cifras comienzan con el dígito **1** y menos del **5%** comienzan con **9**. "
+                "Cuando la columna **Real (%)** supera por amplio margen a **Benford (%)** en dígitos altos (como 4, 8 o 9), suele indicar ajustes manuales, estimaciones redondeadas o fraccionamiento de pagos justo debajo de un umbral de autorización."
+            )
 
     st.markdown("---")
     if st.button("Verificar Autenticidad del Certificado Maestro (MQ-334C4C884091)"):
