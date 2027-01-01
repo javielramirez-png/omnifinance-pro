@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 API_URL = "https://merklequill-api.onrender.com/api/certify"
 
 st.title("Omnifinance Pro — Sellado MerkleQuill")
+st.caption("Vertical Financiera y Fiscal impulsada por **MerkleQuill Cloud** (Autoría Humana vs. IA • Gobernanza EU AI Act • Sellado Ed25519) — [Ir al Portal Principal MerkleQuill](https://auditglobalintelligence.com)")
 
 kid = (
     str(st.secrets.get("ED25519_KID", "") or "")
