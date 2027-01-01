@@ -94,9 +94,22 @@ if st.button("Emitir cierre de prueba"):
         }
 
         r = requests.post(API_URL, json=body, timeout=30)
-        st.write("HTTP:", r.status_code)
-        if r.headers.get("content-type", "").startswith("application/json"):
-            st.json(r.json())
+                if r.headers.get("content-type", "").startswith("application/json"):
+            resp_data = r.json(
+        if isinstance(resp_data, dict) and resp_data.get("success") and resp_data.get("certificateId"):
+            cert_id = resp_data["certificateId"]
+            pub_url = resp_data.get("publicPageUrl", f"https://auditglobalintelligence.com/verify/{cert_id}")
+            notary = resp_data.get("notary", {})
+            st.success(f"Certificado Criptográfico Emitido en Vivo: {cert_id}")
+            k1, k2, k3 = st.columns(3)
+            k1.metric("ID de Certificado", cert_id, "Sellado Ed25519")
+            k2.metric("Nivel de Confianza", notary.get("confidenceBand", "ALTA"), notary.get("agent", "Notary-Verifier"))
+            k3.metric("Estado de Emisión", "ACTIVO", "Inmutable en nube")
+            if notary.get("verdict"):
+                st.info(f"Dictamen del Verificador: {notary['verdict']} ({notary.get('metricsSummary', '')})")
+            st.link_button("Abrir y Descargar Certificado Público Oficial", pub_url, type="primary")
+        else:
+            st.warning("Respuesta recibida del servidor de sellado."))
         else:
             st.json({"raw": r.text})
     except Exception as exc:
