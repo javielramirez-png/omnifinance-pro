@@ -1,4 +1,4 @@
-﻿import os
+import os
 import re
 import time
 import json
@@ -94,7 +94,7 @@ if st.button("Emitir cierre de prueba"):
         }
 
         r = requests.post(API_URL, json=body, timeout=30)
-                if r.headers.get("content-type", "").startswith("application/json"):
+        if r.headers.get("content-type", "").startswith("application/json"):
             resp_data = r.json()
             if isinstance(resp_data, dict) and resp_data.get('success') and resp_data.get('certificateId'):
                 cert_id = resp_data['certificateId']
