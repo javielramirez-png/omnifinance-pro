@@ -169,6 +169,11 @@ try:
             for pt in rep["curvePoints"]
         }
         st.line_chart(chart_data)
+        st.info(
+            "**Cómo interpretar este radar en 10 segundos:** "
+            "**Monto Real** muestra cada movimiento registrado; **Línea Base** representa el comportamiento habitual de tu cuenta; "
+            "**Banda Superior** marca el límite de normalidad. Si un pico del Monto Real supera la Banda Superior, el sistema lo señala abajo para revisión documental."
+        )
 
         # 3. Hallazgos Puntuales Accionables
         if rep["findings"]:
