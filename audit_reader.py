@@ -204,7 +204,7 @@ def parse_annual_csv_content(csv_text: str) -> dict:
             obs_pct = (d_counts[d] / total_d) * 100.0
             exp_pct = math.log10(1.0 + 1.0 / d) * 100.0
             diffs.append(abs(obs_pct - exp_pct))
-            benford_rows.append({"Dígito": str(d), "Real (%)": round(obs_pct, 1), "Benford (%)": round(exp_pct, 1)})
+            benford_rows.append({"Digito": str(d), "Real (%)": round(obs_pct, 1), "Benford (%)": round(exp_pct, 1)})
         benford_mad = round(sum(diffs) / 9.0, 2)
 
     by_account = {}
@@ -225,7 +225,7 @@ def parse_annual_csv_content(csv_text: str) -> dict:
                 "Periodo / Asiento": f"{item['timestamp'][:10]} ({item['entryId']})",
                 "Cuenta": acc,
                 "Monto Real": val,
-                "Línea Base (Mediana)": med,
+                "Linea Base": med,
                 "Banda Superior": round(med + (threshold * sig), 2),
             })
             if is_alert:
@@ -237,8 +237,8 @@ def parse_annual_csv_content(csv_text: str) -> dict:
                     "Fecha": item["timestamp"][:10],
                     "Monto Detectado": val,
                     "Línea Base": med,
-                    "Desviación": f"{pct_dev:+.1f}% ({ratio}x)",
-                    "Diagnóstico": "Micro-tránsito atípico fuera de la banda fotométrica."
+                    "Desviacion": f"{pct_dev:+.1f}% ({ratio}x)",
+                    "Diagnostico": "Micro-tránsito atípico fuera de la banda fotométrica."
                 })
         account_summaries.append({
             "Cuenta": acc,
