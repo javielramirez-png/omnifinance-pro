@@ -95,22 +95,22 @@ if st.button("Emitir cierre de prueba"):
 
         r = requests.post(API_URL, json=body, timeout=30)
                 if r.headers.get("content-type", "").startswith("application/json"):
-            resp_data = r.json(
-        if isinstance(resp_data, dict) and resp_data.get("success") and resp_data.get("certificateId"):
-            cert_id = resp_data["certificateId"]
-            pub_url = resp_data.get("publicPageUrl", f"https://auditglobalintelligence.com/verify/{cert_id}")
-            notary = resp_data.get("notary", {})
-            st.success(f"Certificado Criptográfico Emitido en Vivo: {cert_id}")
-            k1, k2, k3 = st.columns(3)
-            k1.metric("ID de Certificado", cert_id, "Sellado Ed25519")
-            k2.metric("Nivel de Confianza", notary.get("confidenceBand", "ALTA"), notary.get("agent", "Notary-Verifier"))
-            k3.metric("Estado de Emisión", "ACTIVO", "Inmutable en nube")
-            if notary.get("verdict"):
-                st.info(f"Dictamen del Verificador: {notary['verdict']} ({notary.get('metricsSummary', '')})")
-            st.link_button("Abrir y Descargar Certificado Público Oficial", pub_url, type="primary")
-        else:
-            st.warning("Respuesta recibida del servidor de sellado."))
-        else:
+                    resp_data = r.json(
+                    if isinstance(resp_data, dict) and resp_data.get("success") and resp_data.get("certificateId"):
+                        cert_id = resp_data["certificateId"]
+                        pub_url = resp_data.get("publicPageUrl", f"https://auditglobalintelligence.com/verify/{cert_id}")
+                        notary = resp_data.get("notary", {})
+                        st.success(f"Certificado Criptográfico Emitido en Vivo: {cert_id}")
+                        k1, k2, k3 = st.columns(3)
+                        k1.metric("ID de Certificado", cert_id, "Sellado Ed25519")
+                        k2.metric("Nivel de Confianza", notary.get("confidenceBand", "ALTA"), notary.get("agent", "Notary-Verifier"))
+                        k3.metric("Estado de Emisión", "ACTIVO", "Inmutable en nube")
+                        if notary.get("verdict"):
+                            st.info(f"Dictamen del Verificador: {notary['verdict']} ({notary.get('metricsSummary', '')})")
+                        st.link_button("Abrir y Descargar Certificado Público Oficial", pub_url, type="primary")
+                    else:
+                        st.warning("Respuesta recibida del servidor de sellado."))
+                    else:
             st.json({"raw": r.text})
     except Exception as exc:
         st.error(f"Error al emitir el cierre: {exc}")
@@ -155,7 +155,7 @@ try:
         if rep["findings"]:
             st.warning(f"Hallazgo de Precisión: Se detectaron {len(rep['findings'])} movimiento(s) fuera del corredor de tolerancia que requieren respaldo documental:")
             st.dataframe(rep["findings"], use_container_width=True)
-        else:
+                    else:
             st.success(f"Dictamen Limpio: Los {rep['validEntries']} asientos mantienen una curva estable en los {len(rep['periodsCovered'])} períodos evaluados.")
 
         col_a, col_b = st.columns(2)
@@ -191,7 +191,7 @@ try:
         if verif.get("cryptographicSignatureValid"):
             st.success("Sello Verificado (MQ-334C4C884091): Firma asimétrica Ed25519 auténtica e inalterada ante AuditGlobal Intelligence.")
             st.caption(f"Huella SHA-256 verificada: {verif.get('sha256')}")
-        else:
+                    else:
             st.error("No se pudo confirmar la autenticidad de la firma.")
 except Exception as read_exc:
     st.warning(f"Módulo de lectura en espera: {read_exc}")
