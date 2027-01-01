@@ -132,19 +132,14 @@ try:
     )
 
     uploaded_csv = st.file_uploader(
-        "Arrastra aquí tu archivo CSV exportado (QuickBooks, Xero, SAP, Saint, Profit, Extracto Bancario o Exchange)",
-        type=["csv"],
+        "Arrastra aquí tu archivo Excel (.xlsx) o CSV exportado (QuickBooks, Xero, SAP, Saint, Profit, Banco o Exchange)",
+        type=["csv", "xlsx"],
         key="annual_csv_uploader"
     )
 
     if uploaded_csv is not None:
         raw_bytes = uploaded_csv.getvalue()
-        try:
-            csv_str = raw_bytes.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            csv_str = raw_bytes.decode("latin-1")
-
-        rep = audit_reader.parse_annual_csv_content(csv_str, domain_profile=perfil)
+        rep = audit_reader.parse_annual_file_bytes(raw_bytes, uploaded_csv.name, domain_profile=perfil)
 
         # 1. Tarjetas KPI Ejecutivas (Lenguaje 100% Humano)
         c1, c2, c3, c4 = st.columns(4)

@@ -321,3 +321,26 @@ def parse_annual_csv_content(csv_text: str, domain_profile: str = "NIIF / Contab
         "ifrsChecks": ifrs_checks,
         "taxChecks": tax_checks,
     }
+
+
+def parse_annual_file_bytes(file_bytes: bytes, filename: str, domain_profile: str = "NIIF / Contabilidad") -> dict:
+    """Soporta archivos .csv y .xlsx (Excel / QuickBooks / Xero / SAP / Saint) en memoria Zero-Knowledge."""
+    import io, csv
+    fname = (filename or "").lower()
+    if fname.endswith(".xlsx"):
+        import openpyxl
+        wb = openpyxl.load_workbook(io.BytesIO(file_bytes), data_only=True, read_only=True)
+        ws = wb.active
+        out = io.StringIO()
+        writer = csv.writer(out, delimiter=";")
+        for row in ws.iter_rows(values_only=True):
+            if any(cell is not None and str(cell).strip() != "" for cell in row):
+                writer.writerow(["" if cell is None else str(cell).strip() for cell in row])
+        wb.close()
+        text_content = out.getvalue()
+    else:
+        try:
+            text_content = file_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text_content = file_bytes.decode("latin-1")
+    return parse_annual_csv_content(text_content, domain_profile=domain_profile)
